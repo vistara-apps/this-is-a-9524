@@ -8,17 +8,23 @@ import RecordButton from './components/RecordButton'
 import PremiumModal from './components/PremiumModal'
 import { useLocation } from './hooks/useLocation'
 import { useOpenAI } from './hooks/useOpenAI'
+import { useAuth } from './contexts/AuthContext'
+import { stateService } from './services/database'
 
 function App() {
   const [currentState, setCurrentState] = useState('California')
-  const [subscriptionStatus, setSubscriptionStatus] = useState('free') // free | premium
   const [showPremiumModal, setShowPremiumModal] = useState(false)
   const [isRecording, setIsRecording] = useState(false)
   const [language, setLanguage] = useState('en') // en | es
   const [activeTab, setActiveTab] = useState('rights') // rights | scripts | tools
+  const [stateData, setStateData] = useState(null)
 
   const { location, loading: locationLoading } = useLocation()
-  const { generateContent, loading: aiLoading } = useOpenAI()
+  const { generateContent, generateStateGuide, generateScript, loading: aiLoading } = useOpenAI()
+  const { user, subscription, isPremium, upgradeToPremium, loading: authLoading } = useAuth()
+
+  // Get subscription status from auth context
+  const subscriptionStatus = isPremium ? 'premium' : 'free'
 
   useEffect(() => {
     if (location && location.state) {
@@ -26,15 +32,41 @@ function App() {
     }
   }, [location])
 
+  // Load state-specific data when state changes
+  useEffect(() => {
+    loadStateData(currentState)
+  }, [currentState])
+
+  const loadStateData = async (stateName) => {
+    try {
+      const { data, error } = await stateService.getStateInfo(stateName)
+      if (!error && data) {
+        setStateData(data)
+      }
+    } catch (error) {
+      console.error('Error loading state data:', error)
+    }
+  }
+
   const handleSubscribe = () => {
     setShowPremiumModal(true)
   }
 
-  const handleUpgrade = () => {
-    // Simulate subscription upgrade
-    setSubscriptionStatus('premium')
-    setShowPremiumModal(false)
-    alert('Welcome to Premium! 🎉')
+  const handleUpgrade = async () => {
+    try {
+      const { success, error } = await upgradeToPremium()
+      
+      if (success) {
+        setShowPremiumModal(false)
+        alert('Welcome to Premium! 🎉')
+      } else {
+        console.error('Upgrade failed:', error)
+        alert('Upgrade failed. Please try again.')
+      }
+    } catch (error) {
+      console.error('Upgrade error:', error)
+      alert('Upgrade failed. Please try again.')
+    }
   }
 
   const handleLanguageChange = (newLanguage) => {
@@ -132,7 +164,9 @@ function App() {
                     subscriptionStatus={subscriptionStatus}
                     onUpgrade={handleSubscribe}
                     generateContent={generateContent}
+                    generateStateGuide={generateStateGuide}
                     loading={aiLoading}
+                    stateData={stateData}
                   />
                   
                   <div className="card">
@@ -167,14 +201,18 @@ function App() {
                     subscriptionStatus={subscriptionStatus}
                     onUpgrade={handleSubscribe}
                     generateContent={generateContent}
+                    generateScript={generateScript}
                     loading={aiLoading}
+                    currentState={currentState}
                   />
                   <ScriptButton 
                     variant="spanish"
                     subscriptionStatus={subscriptionStatus}
                     onUpgrade={handleSubscribe}
                     generateContent={generateContent}
+                    generateScript={generateScript}
                     loading={aiLoading}
+                    currentState={currentState}
                   />
                 </div>
 
