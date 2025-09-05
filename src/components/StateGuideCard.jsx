@@ -5,31 +5,54 @@ const StateGuideCard = ({
   state, 
   subscriptionStatus, 
   onUpgrade, 
-  generateContent, 
-  loading 
+  generateContent,
+  generateStateGuide,
+  loading,
+  stateData 
 }) => {
   const [guideContent, setGuideContent] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
 
   useEffect(() => {
-    generateStateGuide()
-  }, [state])
+    loadStateGuide()
+  }, [state, stateData])
 
-  const generateStateGuide = async () => {
+  const loadStateGuide = async () => {
+    // First try to use existing state data
+    if (stateData && stateData.rightsGuideContent) {
+      setGuideContent(stateData.rightsGuideContent)
+      return
+    }
+
+    // Otherwise generate new content
+    await generateStateGuideContent()
+  }
+
+  const generateStateGuideContent = async () => {
     setIsGenerating(true)
     try {
-      const prompt = `Generate a concise, mobile-friendly legal rights guide for police interactions specific to ${state}. Include:
-      1. Key rights during traffic stops
-      2. Search and seizure laws specific to ${state}
-      3. ID requirements
-      4. Recording rights
-      5. What to do if arrested
+      let content
       
-      Keep it under 300 words, use bullet points, and make it actionable for citizens.`
+      if (generateStateGuide) {
+        // Use enhanced state guide generator if available
+        content = await generateStateGuide(state)
+      } else {
+        // Fallback to general content generator
+        const prompt = `Generate a concise, mobile-friendly legal rights guide for police interactions specific to ${state}. Include:
+        1. Key rights during traffic stops
+        2. Search and seizure laws specific to ${state}
+        3. ID requirements
+        4. Recording rights
+        5. What to do if arrested
+        
+        Keep it under 300 words, use bullet points, and make it actionable for citizens.`
+        
+        content = await generateContent(prompt)
+      }
       
-      const content = await generateContent(prompt)
       setGuideContent(content)
     } catch (error) {
+      console.error('Error generating state guide:', error)
       setGuideContent(`Error generating content for ${state}. Please try again.`)
     } finally {
       setIsGenerating(false)
@@ -59,7 +82,7 @@ const StateGuideCard = ({
           <h3 className="text-xl font-semibold text-white">{state} Rights Guide</h3>
         </div>
         <button
-          onClick={generateStateGuide}
+          onClick={generateStateGuideContent}
           disabled={isGenerating || loading}
           className="p-2 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50"
         >

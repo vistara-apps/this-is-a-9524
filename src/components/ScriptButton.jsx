@@ -5,8 +5,10 @@ const ScriptButton = ({
   variant, 
   subscriptionStatus, 
   onUpgrade, 
-  generateContent, 
-  loading 
+  generateContent,
+  generateScript,
+  loading,
+  currentState 
 }) => {
   const [isExpanded, setIsExpanded] = useState(false)
   const [isCopied, setIsCopied] = useState(false)
@@ -73,17 +75,28 @@ const ScriptButton = ({
 
     setIsGenerating(true)
     try {
-      const prompt = `Generate a customized ${isSpanish ? 'Spanish' : 'English'} script for police interactions that covers:
-      1. Asserting right to remain silent
-      2. Refusing consent to searches
-      3. Asking if free to leave
-      4. Requesting a lawyer
+      let content
       
-      Make it polite but firm, and ${isSpanish ? 'in proper Spanish' : 'in clear English'}.`
+      if (generateScript) {
+        // Use enhanced script generator if available
+        const language = isSpanish ? 'spanish' : 'english'
+        content = await generateScript(language, currentState)
+      } else {
+        // Fallback to general content generator
+        const prompt = `Generate a customized ${isSpanish ? 'Spanish' : 'English'} script for police interactions${currentState ? ` in ${currentState}` : ''} that covers:
+        1. Asserting right to remain silent
+        2. Refusing consent to searches
+        3. Asking if free to leave
+        4. Requesting a lawyer
+        
+        Make it polite but firm, and ${isSpanish ? 'in proper Spanish' : 'in clear English'}.`
+        
+        content = await generateContent(prompt)
+      }
       
-      const content = await generateContent(prompt)
       setCustomScript(content)
     } catch (error) {
+      console.error('Error generating custom script:', error)
       setCustomScript('Error generating custom script. Please try again.')
     } finally {
       setIsGenerating(false)
